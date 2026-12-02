@@ -7,7 +7,7 @@ import { Card } from '../common/Card';
 import { InputField } from '../common/InputField';
 import { Modal } from '../common/Modal';
 import { supportsNativeCollector } from '../../utils/nativeCollector';
-const ANDROID_APK = 'https://raw.githubusercontent.com/kev1ni/split-travel-expenses/0948bf19b9e3c42226f94fb3e1c0471f7af2327c/card-collector/android/dist/travel-card-collector-debug.apk';
+const ANDROID_APK = 'https://raw.githubusercontent.com/kev1ni/split-travel-expenses/5510c5106a9593512ce33a7b33091abc587485fa/card-collector/android/dist/travel-card-collector-debug.apk';
 
 export function CollectorPairing({ trip }) {
   const { user } = useAuth();
