@@ -48,7 +48,7 @@ export function CollectorInbox({ trip }) {
         </div>
         <p className="text-sm text-ink-secondary">
           {inApp
-            ? 'N빵트립에서 보낸 테스트 결제는 연결한 여행 지출에 반영되고, 여행 멤버가 균등하게 분담해요.'
+            ? '선택한 앱의 카드 결제 알림을 여행 지출에 반영하고, 여행 멤버가 균등하게 분담해요.'
             : '카드 내역 불러오기를 누르면 휴대폰에서 수집한 결제를 확인할 수 있어요.'}
         </p>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
