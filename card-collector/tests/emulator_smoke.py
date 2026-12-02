@@ -1,7 +1,8 @@
-"""Verify that other apps and SMS are ignored even with an old app selection."""
+"""Verify selected-app push collection and SMS exclusion on a disposable, clean AVD."""
 
 import argparse
 import base64
+import json
 import re
 import shlex
 import sqlite3
@@ -42,7 +43,7 @@ def main():
     package_info = shell("dumpsys", "package", PACKAGE)
     assert all(permission not in package_info for permission in
                ("android.permission.RECEIVE_SMS", "android.permission.READ_SMS")), "Unexpected SMS permission"
-    # Legacy selection persisted by older APKs.
+    # Test-only fixture for the debuggable APK. A blank endpoint enforces device-only capture.
     prefs = ('<map><boolean name="enabled" value="true"/>'
              '<string name="issuer">Demo</string><string name="sms_senders">15881234</string>'
              '<string name="card_package">com.android.shell</string></map>')
@@ -72,20 +73,39 @@ def main():
             time.sleep(2)
         else:
             raise RuntimeError("Test SMS did not reach the emulator's messaging inbox")
-        time.sleep(5)
         with tempfile.TemporaryDirectory() as folder:
             snapshot = Path(folder) / "events.db"
-            for suffix in ("", "-wal"):
-                result = adb("exec-out", "run-as", PACKAGE, "cat",
-                             "databases/card-outbox.db" + suffix, check=False)
-                header = result.stdout[:4]
-                valid = header == b"SQLi" if not suffix else header.hex() in ("377f0682", "377f0683")
-                if result.returncode == 0 and valid:
-                    Path(str(snapshot) + suffix).write_bytes(result.stdout)
-            if snapshot.exists():
-                with closing(sqlite3.connect(snapshot)) as db:
-                    assert db.execute("SELECT count(*) FROM events").fetchone() == (0,)
-        print("PASS: ignored SMS and a push from the previously selected app.")
+            deadline = time.monotonic() + 40
+            rows = []
+            first_event_at = None
+            while time.monotonic() < deadline:
+                time.sleep(2)
+                for suffix in ("", "-wal"):
+                    result = adb("exec-out", "run-as", PACKAGE, "cat",
+                                 "databases/card-outbox.db" + suffix, check=False)
+                    dest = Path(str(snapshot) + suffix)
+                    header = result.stdout[:4]
+                    valid = header == b"SQLi" if not suffix else header in (b"7\x7f\x06\x82", b"7\x7f\x06\x83")
+                    if result.returncode == 0 and valid:
+                        dest.write_bytes(result.stdout)
+                    else:
+                        dest.unlink(missing_ok=True)
+                if snapshot.exists():
+                    with closing(sqlite3.connect(snapshot)) as conn:
+                        rows = conn.execute("SELECT payload, state FROM events ORDER BY rowid").fetchall()
+                    if rows and first_event_at is None:
+                        first_event_at = time.monotonic()
+                    # Give asynchronous SMS delivery time to reveal an unexpected second event.
+                    if first_event_at is not None and time.monotonic() - first_event_at >= 5:
+                        break
+        events = [json.loads(payload) for payload, state in rows if state == "local"]
+        assert len(rows) == len(events) == 1, [(e["source"], e["amount"]) for e in events]
+        event = events[0]
+        assert event["source"] == "app_push" and event["message_format"] is None and event["event_id"]
+        assert event["currency"] == "JPY" and event["amount"] == "3200"
+        assert event["approval_ref"] == "00123456" and event["event_type"] == "approval"
+        print(json.dumps(events, indent=2))
+        print("PASS: captured selected app push once and ignored SMS from the formerly allowed sender.")
     finally:
         shell("cmd", "notification", "disallow_listener", PACKAGE + "/.CardNotificationListener")
 

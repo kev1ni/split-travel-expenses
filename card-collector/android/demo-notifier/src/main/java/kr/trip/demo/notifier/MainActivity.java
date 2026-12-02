@@ -34,9 +34,9 @@ import java.util.regex.Pattern;
 import kr.trip.collector.CardParser;
 import kr.trip.collector.R;
 
-public class MainActivity extends Activity {
-    protected static final String CHANNEL = "demo_payments";
-    private static final String TITLE = "여행 결제 시연기 · 테스트 결제 승인";
+public final class MainActivity extends Activity {
+    private static final String CHANNEL = "demo_payments";
+    private static final String TITLE = "N빵카드 · 테스트 결제 승인";
     private static final int NOTIFICATION_PERMISSION = 1;
     private static final String EXAMPLE_MERCHANT = "CU";
     private static final String EXAMPLE_AMOUNT = "3000";
@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         String display = code.equals("KRW") ? number + "원" : code + " " + number;
         String body = "결제금액: " + display + "\n가맹점: " + store + "\n승인번호: " + reference + "\n거래일시: " + time;
         // A merchant can itself look like another amount, approval number or cancellation.
-        Map<String, String> parsed = CardParser.parse("시연카드", TITLE, body, paidAt);
+        Map<String, String> parsed = CardParser.parse("N빵카드", TITLE, body, paidAt);
         if (parsed == null || !"approval".equals(parsed.get("event_type")) || !store.equals(parsed.get("merchant"))
                 || !code.equals(parsed.get("currency")) || !value.toPlainString().equals(parsed.get("amount"))
                 || !String.valueOf(reference).equals(parsed.get("approval_ref")) || !time.equals(parsed.get("occurred_at"))) {
@@ -143,7 +143,6 @@ public class MainActivity extends Activity {
             status.setText("휴대폰 설정에서 이 앱의 ‘테스트 결제’ 알림을 켜 주세요.");
             return;
         }
-        Bundle extras = paymentExtras();
         if (!prefs.edit().putLong("last_reference", reference).putString("currency", code)
                 .putString("amount", rawAmount).putString("merchant", store).commit()) {
             status.setText("테스트 결제를 저장하지 못했어요. 다시 눌러 주세요.");
@@ -154,14 +153,9 @@ public class MainActivity extends Activity {
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(TITLE).setContentText(summary)
                 .setWhen(paidAt).setShowWhen(true)
-                .addExtras(extras).setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).build();
+                .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).build();
         notifications.notify(String.valueOf(reference), 1, notice);
-        status.setText(summary + " 알림을 보냈어요.\n결제 시각 " + localTime.format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-                + " · 승인번호 " + reference);
-    }
-
-    protected Bundle paymentExtras() {
-        return Bundle.EMPTY;
+        status.setText(summary + " 알림을 보냈어요.");
     }
 
     private void invalid(EditText field, String message) {

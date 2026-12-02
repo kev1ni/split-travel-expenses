@@ -50,13 +50,14 @@ final class CollectorStore extends SQLiteOpenHelper {
         if (oldVersion < 4) db.execSQL("ALTER TABLE events ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0");
     }
 
-    private static JSONObject payload(Map<String, String> fields, long receivedMs) {
+    private static JSONObject payload(String issuer,
+                                      Map<String, String> fields, long receivedMs) {
         try {
             JSONObject json = new JSONObject();
             json.put("event_id", UUID.randomUUID().toString());
             json.put("source", "app_push");
             json.put("message_format", JSONObject.NULL);
-            json.put("issuer", DemoPaymentActivity.ISSUER);
+            json.put("issuer", issuer);
             for (String key : new String[]{"event_type", "amount", "currency", "merchant", "approval_ref", "occurred_at"}) {
                 String value = fields.get(key);
                 json.put(key, value == null ? JSONObject.NULL : value);
@@ -68,28 +69,27 @@ final class CollectorStore extends SQLiteOpenHelper {
         }
     }
 
-    static void capture(Context context, String title, String body, long receivedMs,
-                        String notificationKey, String demoBinding) {
+    static void capture(Context context, String issuer, String title, String body, long receivedMs,
+                        String notificationKey) {
         SharedPreferences prefs = Sources.prefs(context);
         TripConnection connection = TripConnection.current(prefs);
-        if (connection == null || !DemoPaymentActivity.binding(connection).equals(demoBinding)) return;
-        Map<String, String> fields = CardParser.parse(DemoPaymentActivity.ISSUER, title, body, receivedMs);
+        if (connection == null && prefs.contains("collector_session")) return;
+        Map<String, String> fields = CardParser.parse(issuer, title, body, receivedMs);
         if (fields == null) return;
 
-        JSONObject event = payload(fields, receivedMs);
+        JSONObject event = payload(issuer, fields, receivedMs);
         ContentValues row = new ContentValues();
         row.put("event_id", event.optString("event_id"));
         row.put("payload", event.toString());
-        row.put("is_demo", 1);
-        row.put("binding", connection.scope);
-        row.put("state", "pending");
+        row.put("binding", connection == null ? "" : connection.scope);
+        row.put("state", connection == null ? "local" : "pending");
         if (notificationKey != null) {
             // Android notification IDs can be reused for a later purchase.
             row.put("notification_hash", hash(notificationKey + "|" + receivedMs + "\n" + receivedMs + "\n" + title + "\n" + body));
         }
         long id = db(context).getWritableDatabase().insertWithOnConflict(
                 "events", null, row, SQLiteDatabase.CONFLICT_IGNORE);
-        if (id != -1) retry(context);
+        if (id != -1 && connection != null) retry(context);
     }
 
     static void retry(Context context) {
@@ -102,10 +102,11 @@ final class CollectorStore extends SQLiteOpenHelper {
         TripConnection connection = TripConnection.current(prefs);
         if (connection == null) return;
         SQLiteDatabase db = db(app).getWritableDatabase();
-        try (Cursor c = db.rawQuery("SELECT event_id, payload FROM events WHERE state='pending' AND is_demo=1"
+        try (Cursor c = db.rawQuery("SELECT event_id, payload, is_demo FROM events WHERE state='pending'"
                 + " AND binding=? ORDER BY rowid", new String[]{connection.scope})) {
             while (c.moveToNext()) {
                 if (!connection.stillCurrent(prefs)) return;
+                if (c.getInt(2) == 0 && !prefs.getBoolean("enabled", false)) continue;
                 int code;
                 try {
                     code = post(connection.token, c.getString(1));

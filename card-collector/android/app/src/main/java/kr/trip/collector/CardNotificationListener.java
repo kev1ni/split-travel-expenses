@@ -1,6 +1,7 @@
 package kr.trip.collector;
 
 import android.app.Notification;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -11,18 +12,28 @@ public final class CardNotificationListener extends NotificationListenerService 
     }
 
     @Override public void onNotificationPosted(StatusBarNotification posted) {
-        if (posted == null || !getPackageName().equals(posted.getPackageName())) return;
+        SharedPreferences prefs = Sources.prefs(this);
+        if (!prefs.getBoolean("enabled", false) || posted == null) return;
+        String pkg = posted.getPackageName();
+        if (!pkg.equals(prefs.getString("card_package", "")) || !Sources.isEligibleCardPackage(this, pkg)) return;
         Notification notice = posted.getNotification();
-        if (notice == null || !DemoPaymentActivity.isDemoChannel(notice.getChannelId())
-                || (notice.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || notice.extras == null) return;
+        if (notice == null || (notice.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || notice.extras == null) return;
 
         Bundle extras = notice.extras;
-        String binding = extras.getString(DemoPaymentActivity.BINDING_EXTRA);
-        if (binding == null) return;
         String title = asText(extras.getCharSequence(Notification.EXTRA_TITLE));
         String body = asText(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
-        if (body.isEmpty()) return;
-        CollectorStore.capture(this, title, body, posted.getPostTime(), posted.getKey(), binding);
+        if (body.isEmpty()) {
+            CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+            if (lines != null && lines.length > 1) {
+                // An inbox-style notification may summarize multiple payments.
+                return;
+            }
+            body = asText(extras.getCharSequence(Notification.EXTRA_TEXT));
+            if (body.isEmpty() && lines != null && lines.length == 1) body = asText(lines[0]);
+        }
+        if (title.isEmpty() && body.isEmpty()) return;
+        String issuer = pkg.equals(Sources.DEMO_CARD_PACKAGE) ? "N빵카드" : prefs.getString("issuer", "");
+        CollectorStore.capture(this, issuer, title, body, posted.getPostTime(), posted.getKey());
     }
 
     private static String asText(CharSequence value) {

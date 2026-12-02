@@ -7,12 +7,8 @@
         android:focusableInTouchMode="true">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="테스트 결제" android:textSize="26sp" android:textStyle="bold" android:textColor="#243A2B" />
-        <TextView android:id="@+id/demo_destination"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" android:text="입력한 내용으로 이 휴대폰에 가상 카드 승인 알림을 보냅니다." />
-        <Button android:id="@+id/allow_collection"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:visibility="gone" android:text="알림 접근 허용" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:text="입력한 내용으로 테스트 결제 알림을 보냅니다." />
         <TextView style="@style/FormLabel" android:labelFor="@id/currency" android:text="통화" />
         <Spinner android:id="@+id/currency" android:layout_width="match_parent" android:layout_height="48dp"
             android:entries="@array/currencies" android:spinnerMode="dropdown" />
@@ -24,10 +20,6 @@
         <EditText android:id="@+id/merchant" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:minHeight="48dp" android:inputType="textCapWords" android:selectAllOnFocus="true"
             android:singleLine="true" android:imeOptions="actionDone" />
-        <TextView style="@style/FormLabel" android:labelFor="@id/clock" android:text="현재 시각" />
-        <TextClock android:id="@+id/clock" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:format12Hour="yyyy.MM.dd HH:mm:ss" android:format24Hour="yyyy.MM.dd HH:mm:ss"
-            android:textSize="18sp" android:textColor="#243A2B" />
         <Button android:id="@+id/send" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:minHeight="48dp" android:layout_marginTop="24dp" android:backgroundTint="#ABE574" android:textColor="#1F3A24"
             android:text="테스트 결제 알림 보내기" />
