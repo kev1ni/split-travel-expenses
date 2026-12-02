@@ -2,221 +2,264 @@ package kr.trip.collector;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.AbsListView;
+import android.widget.BaseAdapter;
 import android.widget.Button;
-import android.widget.EditText;
+import android.widget.GridView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public final class CollectorSettingsActivity extends Activity {
-    private static final int TEXT = InputType.TYPE_CLASS_TEXT;
+    private static final int SURFACE = Color.rgb(245, 250, 239);
+    private static final int INK = Color.rgb(37, 53, 41);
+    private static final int MUTED = Color.rgb(80, 99, 82);
+    private static final int GREEN = Color.rgb(165, 228, 106);
+    private static final int SELECTED = Color.rgb(225, 245, 210);
     private SharedPreferences prefs;
-    private LinearLayout page;
-    private Switch enabled;
-    private EditText issuer, cardPackage;
-    private TextView linkedTrip, accessStatus, delivery, latest;
+    private Button appChoice, grantAccess, chooseTrip;
+    private TextView status;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = Sources.prefs(this);
+
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.WHITE);
+        scroll.setBackgroundColor(SURFACE);
         setContentView(scroll);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
-            getWindow().getInsetsController().setSystemBarsAppearance(
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-            scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+            int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(light, light);
+            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                        | WindowInsets.Type.displayCutout());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return insets;
             });
         }
-        page = new LinearLayout(this);
+
+        LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(16), dp(20), dp(32));
-        page.setFocusableInTouchMode(true);
+        page.setPadding(dp(24), dp(12), dp(24), dp(28));
         scroll.addView(page);
 
-        button("여행 화면으로 돌아가기", v -> finish());
-        heading("카드 수집 설정", 27);
-        heading("카드 지출을 등록할 여행", 20);
-        linkedTrip = note("");
-        button("수집할 여행 선택·변경", v -> { setResult(RESULT_OK); finish(); });
-        heading("수집할 카드사", 20);
-        issuer = field("카드사 이름", "예: 현대카드", TEXT, "issuer");
-        cardPackage = field("카드 앱 패키지", "앱 목록에서 선택하거나 직접 입력", TEXT, "card_package");
-        button("설치된 카드 앱 선택", v -> chooseApp());
-        button("카드 앱 설정 저장", v -> { if (save(enabled.isChecked())) toast("카드 앱을 저장했어요"); });
-        enabled = new Switch(this);
-        enabled.setText("카드 알림 수집");
-        enabled.setMinHeight(dp(56));
-        if (!Sources.isEligibleCardPackage(this, prefs.getString("card_package", ""))) {
-            prefs.edit().putBoolean("enabled", false).apply();
-        }
-        enabled.setChecked(prefs.getBoolean("enabled", false));
-        page.addView(enabled);
-        enabled.setOnCheckedChangeListener((toggle, checked) -> {
-            if (checked && !save(true)) { toggle.setChecked(false); return; }
-            if (!checked) prefs.edit().putBoolean("enabled", false).apply();
-            refresh();
-        });
-        heading("수신 권한", 20);
-        accessStatus = note("");
-        button("카드 앱 알림 접근 설정", v -> {
-            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-            try { startActivity(intent); }
-            catch (android.content.ActivityNotFoundException e) { toast("기기 설정에서 알림 접근을 여세요"); }
-        });
+        Button back = button("‹ 여행으로", SURFACE, v -> finish());
+        page.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
 
-        heading("최근 수집 결과", 20);
-        delivery = note("");
-        latest = note("");
-        latest.setTypeface(Typeface.MONOSPACE);
-        latest.setTextIsSelectable(true);
-        button("결과 새로고침", v -> refresh());
-        button("대기 중인 전송 다시 시도", v -> {
-            if (TripConnection.current(prefs) == null) { toast("로그인한 뒤 수집할 여행을 선택하세요"); return; }
-            if (!prefs.getBoolean("enabled", false)) { toast("먼저 카드 알림 수집을 켜세요"); return; }
-            CollectorStore.retry(this);
-            refresh();
-            toast("재시도를 요청했습니다. 잠시 후 결과를 새로고침하세요");
-        });
-        button("최근 JSON 공유", v -> {
-            String json = CollectorStore.latest(this);
-            if (json == null || json.isEmpty()) { toast("공유할 수집 결과가 없습니다"); return; }
-            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
-                    .setType("text/plain").putExtra(Intent.EXTRA_TEXT, json), "결제 이벤트 JSON 공유"));
-        });
-        refresh();
-    }
+        TextView heading = new TextView(this);
+        heading.setText("카드 수집 설정");
+        heading.setTextSize(26);
+        heading.setTextColor(INK);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        page.addView(heading, rowWithMargin(12));
 
-    private void chooseApp() {
-        Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        PackageManager pm = getPackageManager();
-        Map<String, String> choices = new TreeMap<>();
-        for (ResolveInfo item : pm.queryIntentActivities(main, 0)) {
-            String pkg = item.activityInfo.packageName;
-            if (Sources.isEligibleCardPackage(this, pkg)) choices.put(item.loadLabel(pm) + "\n" + pkg, pkg);
-        }
-        if (choices.isEmpty()) { toast("목록에 앱이 없습니다. 패키지 이름을 직접 입력하세요"); return; }
-        String[] labels = choices.keySet().toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle("결제 알림을 보낼 카드 앱 선택")
-                .setItems(labels, (dialog, index) -> {
-                    String label = labels[index];
-                    String pkg = choices.get(label);
-                    if (!pkg.equals(prefs.getString("card_package", "")) || value(issuer).isEmpty()) {
-                        String name = "kr.trip.demo.notifier".equals(pkg) ? "시연카드" : label.substring(0, label.lastIndexOf('\n'));
-                        issuer.setText(name);
-                    }
-                    cardPackage.setText(pkg);
-                    if (save(true)) {
-                        enabled.setChecked(true);
-                        toast("이 앱의 카드 승인 푸시를 수집해요");
-                    }
-                })
-                .setNegativeButton("닫기", null).show();
-    }
+        TextView description = new TextView(this);
+        description.setText("선택한 앱의 카드 결제 알림을 수집해요.");
+        description.setTextColor(MUTED);
+        description.setTextSize(15);
+        page.addView(description, rowWithMargin(6));
 
-    private boolean save(boolean active) {
-        String bank = value(issuer);
-        String pkg = value(cardPackage);
-        if (!pkg.isEmpty() && (!pkg.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+")
-                || !Sources.isEligibleCardPackage(this, pkg))) return invalid(cardPackage, "카드 앱의 패키지 이름을 확인하세요");
-        if (active && bank.isEmpty()) return invalid(issuer, "카드사 이름을 입력하세요");
-        if (active && pkg.isEmpty()) return invalid(cardPackage, "수집할 카드 앱을 선택하세요");
-        prefs.edit().putString("issuer", bank).putString("card_package", pkg)
-                .putBoolean("enabled", active)
-                .remove("message_package").remove("message_sender_name").remove("sms_senders").remove("message_since")
-                .apply();
-        refresh();
-        return true;
+        appChoice = button("앱 선택", GREEN, v -> showApps());
+        appChoice.setMinHeight(dp(56));
+        page.addView(appChoice, rowWithMargin(24));
+
+        status = new TextView(this);
+        status.setTextColor(MUTED);
+        status.setTextSize(14);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        page.addView(status, rowWithMargin(10));
+
+        grantAccess = button("알림 접근 허용", Color.WHITE, v -> openNotificationAccess());
+        page.addView(grantAccess, rowWithMargin(10));
+        chooseTrip = button("여행 선택", Color.WHITE, v -> { setResult(RESULT_OK); finish(); });
+        page.addView(chooseTrip, rowWithMargin(10));
     }
 
     @Override protected void onResume() {
         super.onResume();
         refresh();
+        if (Sources.hasNotificationAccess(this)) CollectorStore.retry(this);
     }
 
     private void refresh() {
-        if (delivery == null) return;
+        ApplicationInfo selectedApp = selectedApp();
+        String appName = selectedApp == null ? "" : label(selectedApp);
+        appChoice.setText(selectedApp == null ? "앱 선택" : appName + "  변경");
+        appChoice.setContentDescription(selectedApp == null ? "앱 선택" : "선택한 앱 " + appName + ", 앱 변경");
+        Drawable icon = selectedApp == null ? null : selectedApp.loadIcon(getPackageManager());
+        if (icon != null) icon.setBounds(0, 0, dp(30), dp(30));
+        appChoice.setCompoundDrawablesRelative(icon, null, null, null);
+        appChoice.setCompoundDrawablePadding(dp(10));
+
+        boolean ready = selectedApp != null && prefs.getBoolean("enabled", false);
+        boolean hasAccess = Sources.hasNotificationAccess(this);
         TripConnection connection = TripConnection.current(prefs);
-        linkedTrip.setText(connection == null ? "앱에서 로그인하고 수집할 여행을 선택하세요." : connection.title);
-        boolean push = Sources.hasNotificationAccess(this);
-        accessStatus.setText("카드 앱 알림 접근 " + (push ? "허용됨" : "꺼짐"));
-        delivery.setText(CollectorStore.status(this));
-        String json = CollectorStore.latest(this);
-        latest.setText(json == null || json.isEmpty() ? "수집한 결제 알림이 아직 없습니다." : json);
+        grantAccess.setVisibility(ready && !hasAccess ? View.VISIBLE : View.GONE);
+        chooseTrip.setVisibility(ready && hasAccess && connection == null ? View.VISIBLE : View.GONE);
+
+        String summary = "";
+        if (selectedApp != null && !ready) summary = "수집을 시작하려면 앱을 선택해 주세요.";
+        else if (ready && hasAccess && connection != null) summary = "등록할 여행 · " + connection.title;
+        status.setText(summary);
+        status.setVisibility(summary.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private TextView note(String text) {
-        TextView view = new TextView(this);
-        view.setTextSize(16);
-        view.setTextColor(Color.rgb(39, 54, 62));
-        view.setText(text);
-        view.setPadding(0, dp(4), 0, dp(8));
-        page.addView(view);
-        return view;
+    private ApplicationInfo selectedApp() {
+        String selected = prefs.getString("card_package", "");
+        if (!Sources.isEligibleCardPackage(this, selected)) return null;
+        try {
+            return getPackageManager().getApplicationInfo(selected, 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
     }
 
-    private void heading(String text, int size) {
-        TextView view = note(text);
-        view.setTextSize(size);
-        view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        view.setPadding(0, dp(16), 0, dp(6));
+    private void showApps() {
+        PackageManager pm = getPackageManager();
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> activities = pm.queryIntentActivities(launcher, 0);
+        activities.sort(new ResolveInfo.DisplayNameComparator(pm));
+        List<ApplicationInfo> apps = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (ResolveInfo item : activities) {
+            ApplicationInfo app = item.activityInfo.applicationInfo;
+            if (Sources.isEligibleCardPackage(this, app.packageName) && seen.add(app.packageName)) apps.add(app);
+        }
+        if (apps.isEmpty()) {
+            toast("수집할 카드 앱을 먼저 설치해 주세요.");
+            return;
+        }
+
+        // Show user-installed card apps above the preinstalled utilities.
+        apps.sort(Comparator.comparingInt(app -> (app.flags & ApplicationInfo.FLAG_SYSTEM) == 0 ? 0 : 1));
+
+        GridView grid = new GridView(this);
+        grid.setNumColumns(GridView.AUTO_FIT);
+        grid.setColumnWidth(dp(62));
+        grid.setHorizontalSpacing(dp(6));
+        grid.setVerticalSpacing(dp(8));
+        grid.setGravity(Gravity.CENTER);
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        String previous = prefs.getString("card_package", "");
+        grid.setAdapter(new BaseAdapter() {
+            @Override public int getCount() { return apps.size(); }
+            @Override public ApplicationInfo getItem(int position) { return apps.get(position); }
+            @Override public long getItemId(int position) { return position; }
+
+            @Override public View getView(int position, View recycled, ViewGroup parent) {
+                ImageView cell = recycled == null ? new ImageView(CollectorSettingsActivity.this) : (ImageView) recycled;
+                ApplicationInfo app = getItem(position);
+                boolean chosen = previous.equals(app.packageName);
+                cell.setLayoutParams(new AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62)));
+                cell.setPadding(dp(10), dp(10), dp(10), dp(10));
+                cell.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                cell.setImageDrawable(app.loadIcon(pm));
+                cell.setContentDescription(label(app));
+                cell.setSelected(chosen);
+                cell.setBackground(round(chosen ? SELECTED : SURFACE, 15));
+                return cell;
+            }
+        });
+
+        LinearLayout content = new LinearLayout(this);
+        content.setPadding(dp(18), dp(14), dp(18), 0);
+        int gridHeight = Math.min(320, getResources().getConfiguration().screenHeightDp / 2);
+        content.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(gridHeight)));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("수집할 앱 선택")
+                .setView(content).setNegativeButton("닫기", null).create();
+        grid.setOnItemClickListener((parent, view, position, id) -> {
+            select(apps.get(position));
+            dialog.dismiss();
+        });
+        grid.setOnItemLongClickListener((parent, view, position, id) -> {
+            toast(label(apps.get(position)));
+            return true;
+        });
+        dialog.show();
     }
 
-    private EditText field(String label, String hint, int type, String key) {
-        TextView caption = note(label);
-        EditText edit = new EditText(this);
-        edit.setId(View.generateViewId());
-        caption.setLabelFor(edit.getId());
-        edit.setSingleLine(true);
-        edit.setInputType(type);
-        edit.setTextSize(16);
-        edit.setHint(hint);
-        edit.setSaveEnabled(false);
-        if (key != null) edit.setText(prefs.getString(key, ""));
-        page.addView(edit);
-        return edit;
+    private void select(ApplicationInfo app) {
+        String pkg = app.packageName;
+        String issuer = pkg.equals(prefs.getString("card_package", "")) ? prefs.getString("issuer", "") : "";
+        if (issuer.trim().isEmpty()) {
+            issuer = "kr.trip.demo.notifier".equals(pkg) ? "시연카드" : label(app);
+        }
+        int length = issuer.codePointCount(0, issuer.length());
+        if (length > 50) issuer = issuer.substring(0, issuer.offsetByCodePoints(0, 50));
+        prefs.edit().putString("card_package", pkg).putString("issuer", issuer).putBoolean("enabled", true).apply();
+        refresh();
+        if (Sources.hasNotificationAccess(this)) CollectorStore.retry(this);
     }
 
-    private void button(String label, View.OnClickListener action) {
+    private String label(ApplicationInfo app) {
+        String name = app.loadLabel(getPackageManager()).toString().trim();
+        return name.isEmpty() ? "카드 앱" : name;
+    }
+
+    private void openNotificationAccess() {
+        try {
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } catch (ActivityNotFoundException e) {
+            toast("기기 설정에서 N빵트립의 알림 접근을 허용해 주세요.");
+        }
+    }
+
+    private Button button(String text, int background, View.OnClickListener action) {
         Button button = new Button(this);
-        button.setText(label);
+        button.setText(text);
+        button.setTextColor(INK);
+        button.setTextSize(16);
         button.setAllCaps(false);
+        button.setPadding(dp(14), dp(6), dp(14), dp(6));
+        button.setMinHeight(dp(48));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x26000000), round(background, 16), null));
         button.setOnClickListener(action);
-        page.addView(button);
+        return button;
     }
 
-    private boolean invalid(EditText field, String message) {
-        field.setError(message);
-        field.requestFocus();
-        return false;
+    private GradientDrawable round(int color, int radius) {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(color);
+        background.setCornerRadius(dp(radius));
+        return background;
     }
 
-    private static String value(EditText field) { return field.getText().toString().trim(); }
+    private LinearLayout.LayoutParams rowWithMargin(int top) {
+        LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        row.topMargin = dp(top);
+        return row;
+    }
+
     private int dp(int value) { return Math.round(getResources().getDisplayMetrics().density * value); }
     private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_SHORT).show(); }
 }

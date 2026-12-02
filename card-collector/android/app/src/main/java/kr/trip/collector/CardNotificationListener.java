@@ -7,6 +7,10 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
 public final class CardNotificationListener extends NotificationListenerService {
+    @Override public void onListenerConnected() {
+        CollectorStore.retry(this);
+    }
+
     @Override public void onNotificationPosted(StatusBarNotification posted) {
         SharedPreferences prefs = Sources.prefs(this);
         if (!prefs.getBoolean("enabled", false) || posted == null) return;

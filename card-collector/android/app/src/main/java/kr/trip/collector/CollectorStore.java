@@ -91,44 +91,6 @@ final class CollectorStore extends SQLiteOpenHelper {
         if (id != -1 && connection != null) retry(context);
     }
 
-    private static String visibleScope(Context context) {
-        SharedPreferences prefs = Sources.prefs(context);
-        TripConnection active = TripConnection.current(prefs);
-        // Unpaired device-only history is distinct from any account's trip history.
-        return active != null ? active.scope : prefs.contains("collector_session") ? "signed-out" : "";
-    }
-
-    static String latest(Context context) {
-        try (Cursor c = db(context).getReadableDatabase().rawQuery(
-                "SELECT payload FROM events WHERE binding=? ORDER BY rowid DESC LIMIT 1", new String[]{visibleScope(context)})) {
-            return c.moveToFirst() ? c.getString(0) : null;
-        }
-    }
-
-    static String status(Context context) {
-        int local = 0, pending = 0, sent = 0;
-        SQLiteDatabase db = db(context).getReadableDatabase();
-        String[] scope = {visibleScope(context)};
-        try (Cursor c = db.rawQuery("SELECT state, count(*) FROM events WHERE binding=? GROUP BY state", scope)) {
-            while (c.moveToNext()) {
-                switch (c.getString(0)) {
-                    case "local": local = c.getInt(1); break;
-                    case "pending": pending = c.getInt(1); break;
-                    case "sent": sent = c.getInt(1); break;
-                }
-            }
-        }
-        String summary = "기기 전용 " + local + "건 · 전송 대기 " + pending + "건 · 전송 완료 " + sent + "건";
-        try (Cursor c = db.rawQuery("SELECT last_http FROM events WHERE state='pending' AND"
-                + " binding=? AND last_http IS NOT NULL ORDER BY rowid DESC LIMIT 1", scope)) {
-            if (c.moveToFirst()) {
-                int code = c.getInt(0);
-                summary += code == 0 ? "\n연결 실패 · 연결 후 다시 전송하세요." : "\n서버 응답 HTTP " + code;
-            }
-        }
-        return summary;
-    }
-
     static void retry(Context context) {
         Context app = context.getApplicationContext();
         NETWORK.execute(() -> flush(app));

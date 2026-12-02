@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
         content.addView(errorPanel);
 
         WebSettings options = web.getSettings();
-        options.setUserAgentString(options.getUserAgentString() + " NTripAndroid/0.5.1");
+        options.setUserAgentString(options.getUserAgentString() + " NTripAndroid/0.6");
         options.setJavaScriptEnabled(true);
         options.setDomStorageEnabled(true);
         options.setAllowFileAccess(false);
@@ -107,6 +107,11 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::navigateBack);
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (Sources.hasNotificationAccess(this)) CollectorStore.retry(this);
     }
 
     private void openSettings() {
