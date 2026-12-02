@@ -6,6 +6,7 @@ import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { RefundLink } from './RefundLink';
 import { CollectorPairing } from './CollectorPairing';
+import { supportsNativeCollector } from '../../utils/nativeCollector';
 
 function hasPendingReceipts(events) {
   return events.some(event => event.source === 'app_push' && !event.expense_id && !event.auto_registration_skipped);
@@ -24,7 +25,11 @@ function groupReceipts(events) {
 }
 
 export function CollectorInbox({ trip }) {
-  const { data, isLoading, error, refresh } = useLiveTripData(trip.id, cardEventService.getReceipts, hasPendingReceipts);
+  const inApp = supportsNativeCollector();
+  const { data, isRefreshing, error, refresh } = useLiveTripData(trip.id, cardEventService.getReceipts, {
+    hasPendingReceipts,
+    waitForRefresh: true,
+  });
   const [selectedId, setSelectedId] = useState(null);
   const groups = groupReceipts(data || []);
   const selected = data?.find(event => event.event_id === selectedId && !event.expense_id && !event.auto_registration_skipped);
@@ -36,12 +41,15 @@ export function CollectorInbox({ trip }) {
           <h1 className="flex items-center gap-2 text-xl font-bold">
             <CreditCard className="h-5 w-5 text-primary-dark" aria-hidden="true" /> 수신한 카드 알림
           </h1>
-          <Button variant="secondary" size="sm" loading={isLoading} onClick={refresh}>
-            {!isLoading && <RefreshCw className="w-4 h-4" aria-hidden="true" />} 새로고침
+          <Button variant="secondary" size="sm" loading={isRefreshing} onClick={refresh}>
+            {!isRefreshing && <RefreshCw className="w-4 h-4" aria-hidden="true" />}
+            {inApp ? '새로고침' : '카드 내역 불러오기'}
           </Button>
         </div>
         <p className="text-sm text-ink-secondary">
-          연결된 카드 앱의 승인 푸시가 이 여행의 지출에 자동으로 반영되고, 여행 멤버 전원이 균등하게 분담해요.
+          {inApp
+            ? '연결된 카드 앱의 승인 푸시를 이 여행 지출에 반영하고, 여행 멤버가 균등하게 분담해요.'
+            : '카드 내역 불러오기를 누르면 휴대폰에서 수집한 결제를 확인할 수 있어요.'}
         </p>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {data && groups.length === 0 && !error && (

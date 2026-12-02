@@ -1,26 +1,64 @@
 import { useState } from 'react';
-import { Link2 } from 'lucide-react';
+import { Download, Link2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { cardEventService } from '../../services/cardEventService';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { InputField } from '../common/InputField';
+import { Modal } from '../common/Modal';
 import { supportsNativeCollector } from '../../utils/nativeCollector';
-import { CollectorTripLink } from './CollectorTripLink';
+const ANDROID_APK = 'https://raw.githubusercontent.com/kev1ni/split-travel-expenses/2695e203b6482a6e691b7d37e99cad18d89a3a28/card-collector/android/dist/travel-card-collector-debug.apk';
 
 export function CollectorPairing({ trip }) {
   const { user } = useAuth();
   const own = trip.members.find((m) => user?.id != null && String(m.userId) === String(user.id));
-  const choices = own?.role === 'OWNER' ? trip.members : own ? [own] : [];
-  const [payer, setPayer] = useState(own?.id || '');
+  const [showInstall, setShowInstall] = useState(false);
+  if (!own || !user.username) return null;
+
+  if (supportsNativeCollector()) {
+    // A real navigation lets the Android WebView handle the tap and open its settings activity.
+    return (
+      <Card>
+        <a href="/_app/collector/settings" className="flex w-full items-center gap-2 font-bold hover:text-primary-dark">
+          <Link2 className="w-5 h-5 text-primary-dark" aria-hidden="true" /> 휴대폰 수집기 연결
+        </a>
+      </Card>
+    );
+  }
+
+  const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isAppleMobile) {
+    const choices = own.role === 'OWNER' ? trip.members : [own];
+    return <ShortcutPairing trip={trip} user={user} own={own} choices={choices} />;
+  }
+
+  return (
+    <Card>
+      <button type="button" onClick={() => setShowInstall(true)}
+        className="flex w-full items-center gap-2 text-left font-bold hover:text-primary-dark">
+        <Link2 className="w-5 h-5 text-primary-dark" aria-hidden="true" /> 휴대폰 수집기 연결
+      </button>
+      <Modal isOpen={showInstall} onClose={() => setShowInstall(false)} title="휴대폰 앱에서 연결해 주세요">
+        <p className="text-sm leading-relaxed text-ink-secondary">
+          갤럭시에 N빵트립 앱을 설치하고 실행해 주세요. 로그인한 뒤 내 여행에서 수집할 여행을 선택하고 카드 수집 설정을 열면 돼요.
+        </p>
+        <a href={ANDROID_APK}
+          className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-[14px] bg-primary px-4 text-sm font-bold text-ink-main hover:bg-primary-hover">
+          <Download className="w-4 h-4" aria-hidden="true" /> 갤럭시용 앱 다운로드
+        </a>
+      </Modal>
+    </Card>
+  );
+}
+
+function ShortcutPairing({ trip, user, own, choices }) {
+  const [payer, setPayer] = useState(own.id);
   const [password, setPassword] = useState('');
   const [pair, setPair] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
-
-  if (!choices.length || !user?.username) return null;
-  if (supportsNativeCollector()) return <CollectorTripLink trip={trip} />;
 
   async function submit(e) {
     e.preventDefault();
