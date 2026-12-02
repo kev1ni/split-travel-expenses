@@ -32,9 +32,10 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import kr.trip.collector.CardParser;
+import kr.trip.collector.R;
 
-public final class MainActivity extends Activity {
-    private static final String CHANNEL = "demo_payments";
+public class MainActivity extends Activity {
+    protected static final String CHANNEL = "demo_payments";
     private static final String TITLE = "여행 결제 시연기 · 테스트 결제 승인";
     private static final int NOTIFICATION_PERMISSION = 1;
     private static final Pattern AMOUNT = Pattern.compile("(?:[0-9]{1,12}|[0-9]{1,3}(?:,[0-9]{3}){1,3})(?:\\.[0-9]{1,2})?");
@@ -125,9 +126,10 @@ public final class MainActivity extends Activity {
         NotificationManager notifications = getSystemService(NotificationManager.class);
         if (!notifications.areNotificationsEnabled()
                 || notifications.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) {
-            status.setText("휴대폰 설정에서 여행 결제 시연기의 ‘테스트 결제’ 알림을 켜 주세요.");
+            status.setText("휴대폰 설정에서 이 앱의 ‘테스트 결제’ 알림을 켜 주세요.");
             return;
         }
+        Bundle extras = paymentExtras();
         if (!prefs.edit().putLong("last_reference", reference).putString("currency", code)
                 .putString("amount", rawAmount).putString("merchant", store).commit()) {
             status.setText("테스트 결제를 저장하지 못했어요. 다시 눌러 주세요.");
@@ -138,10 +140,14 @@ public final class MainActivity extends Activity {
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(TITLE).setContentText(summary)
                 .setWhen(paidAt).setShowWhen(true)
-                .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).build();
+                .addExtras(extras).setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).build();
         notifications.notify(String.valueOf(reference), 1, notice);
         status.setText(summary + " 알림을 보냈어요.\n결제 시각 " + localTime.format(DateTimeFormatter.ofPattern("HH:mm:ss"))
                 + " · 승인번호 " + reference);
+    }
+
+    protected Bundle paymentExtras() {
+        return Bundle.EMPTY;
     }
 
     private void invalid(EditText field, String message) {
@@ -162,7 +168,7 @@ public final class MainActivity extends Activity {
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             if (paidAt != 0) sendPayment(paidAt);
         } else {
-            status.setText("휴대폰 설정에서 여행 결제 시연기의 알림을 허용한 뒤 다시 눌러 주세요.");
+            status.setText("휴대폰 설정에서 이 앱의 알림을 허용한 뒤 다시 눌러 주세요.");
         }
     }
 }

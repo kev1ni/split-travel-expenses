@@ -102,6 +102,8 @@ public final class CollectorSettingsActivity extends Activity {
         page.addView(grantAccess, rowWithMargin(10));
         chooseTrip = button("여행 선택", Color.WHITE, v -> { setResult(RESULT_OK); finish(); });
         page.addView(chooseTrip, rowWithMargin(10));
+        page.addView(button("테스트 결제 알림 보내기", Color.WHITE,
+                v -> startActivity(new Intent(this, DemoPaymentActivity.class))), rowWithMargin(24));
     }
 
     @Override protected void onResume() {

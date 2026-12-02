@@ -28,7 +28,7 @@ final class CollectorStore extends SQLiteOpenHelper {
     private static CollectorStore instance;
 
     private CollectorStore(Context context) {
-        super(context.getApplicationContext(), "card-outbox.db", null, 3);
+        super(context.getApplicationContext(), "card-outbox.db", null, 4);
     }
 
     private static synchronized CollectorStore db(Context context) {
@@ -39,7 +39,7 @@ final class CollectorStore extends SQLiteOpenHelper {
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE events (event_id TEXT PRIMARY KEY, payload TEXT NOT NULL,"
                 + " binding TEXT NOT NULL, notification_hash TEXT UNIQUE, state TEXT NOT NULL,"
-                + " last_http INTEGER)");
+                + " last_http INTEGER, is_demo INTEGER NOT NULL DEFAULT 0)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
@@ -47,6 +47,7 @@ final class CollectorStore extends SQLiteOpenHelper {
             // Legacy tokens were manually pasted and have no verified account/trip identity.
             db.execSQL("UPDATE events SET state='local', last_http=NULL, binding='' WHERE state='pending'");
         }
+        if (oldVersion < 4) db.execSQL("ALTER TABLE events ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0");
     }
 
     private static JSONObject payload(String issuer,
@@ -68,23 +69,26 @@ final class CollectorStore extends SQLiteOpenHelper {
         }
     }
 
-    static void capture(Context context, String issuer, String title, String body, long receivedMs, String notificationKey) {
+    static void capture(Context context, String issuer, String title, String body, long receivedMs,
+                        String notificationKey, String demoBinding) {
         SharedPreferences prefs = Sources.prefs(context);
-        if (!prefs.getBoolean("enabled", false) || issuer == null || issuer.trim().isEmpty()) return;
+        TripConnection connection = TripConnection.current(prefs);
+        boolean demo = demoBinding != null;
+        if (demo && (connection == null || !demoBinding.equals(DemoPaymentActivity.binding(connection)))) return;
+        if (connection == null && prefs.contains("collector_session")) return;
         Map<String, String> fields = CardParser.parse(issuer, title, body, receivedMs);
         if (fields == null) return;
 
         JSONObject event = payload(issuer, fields, receivedMs);
-        TripConnection connection = TripConnection.current(prefs);
-        if (connection == null && prefs.contains("collector_session")) return;
         ContentValues row = new ContentValues();
         row.put("event_id", event.optString("event_id"));
         row.put("payload", event.toString());
+        row.put("is_demo", demo ? 1 : 0);
         row.put("binding", connection == null ? "" : connection.scope);
         row.put("state", connection == null ? "local" : "pending");
         if (notificationKey != null) {
             // Android notification IDs can be reused for a later purchase.
-            row.put("notification_hash", hash(notificationKey + "\n" + receivedMs + "\n" + title + "\n" + body));
+            row.put("notification_hash", hash(notificationKey + "|" + receivedMs + "\n" + receivedMs + "\n" + title + "\n" + body));
         }
         long id = db(context).getWritableDatabase().insertWithOnConflict(
                 "events", null, row, SQLiteDatabase.CONFLICT_IGNORE);
@@ -99,12 +103,13 @@ final class CollectorStore extends SQLiteOpenHelper {
     private static void flush(Context app) {
         SharedPreferences prefs = Sources.prefs(app);
         TripConnection connection = TripConnection.current(prefs);
-        if (connection == null || !prefs.getBoolean("enabled", false)) return;
+        if (connection == null) return;
         SQLiteDatabase db = db(app).getWritableDatabase();
-        try (Cursor c = db.rawQuery("SELECT event_id, payload FROM events WHERE state='pending'"
+        try (Cursor c = db.rawQuery("SELECT event_id, payload, is_demo FROM events WHERE state='pending'"
                 + " AND binding=? ORDER BY rowid", new String[]{connection.scope})) {
             while (c.moveToNext()) {
-                if (!prefs.getBoolean("enabled", false) || !connection.stillCurrent(prefs)) return;
+                if (!connection.stillCurrent(prefs)) return;
+                if (c.getInt(2) == 0 && !prefs.getBoolean("enabled", false)) continue;
                 int code;
                 try {
                     code = post(connection.token, c.getString(1));

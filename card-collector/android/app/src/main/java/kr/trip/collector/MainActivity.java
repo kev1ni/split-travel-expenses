@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
         content.addView(errorPanel);
 
         WebSettings options = web.getSettings();
-        options.setUserAgentString(options.getUserAgentString() + " NTripAndroid/0.6");
+        options.setUserAgentString(options.getUserAgentString() + " NTripAndroid/0.7");
         options.setJavaScriptEnabled(true);
         options.setDomStorageEnabled(true);
         options.setAllowFileAccess(false);

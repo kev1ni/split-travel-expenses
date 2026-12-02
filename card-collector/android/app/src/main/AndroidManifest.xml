@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
         <intent>
@@ -25,6 +26,8 @@
         </activity>
         <activity android:name=".CollectorSettingsActivity" android:exported="false"
             android:label="카드 수집 설정" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".DemoPaymentActivity" android:exported="false"
+            android:label="테스트 결제" android:windowSoftInputMode="adjustResize" />
         <service android:name=".CardNotificationListener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:label="여행 카드 수집기" android:exported="false">

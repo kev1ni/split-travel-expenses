@@ -13,13 +13,18 @@ public final class CardNotificationListener extends NotificationListenerService 
 
     @Override public void onNotificationPosted(StatusBarNotification posted) {
         SharedPreferences prefs = Sources.prefs(this);
-        if (!prefs.getBoolean("enabled", false) || posted == null) return;
+        if (posted == null) return;
         String pkg = posted.getPackageName();
-        if (!pkg.equals(prefs.getString("card_package", "")) || !Sources.isEligibleCardPackage(this, pkg)) return;
+        boolean demo = getPackageName().equals(pkg);
+        if (!demo && (!prefs.getBoolean("enabled", false) || !pkg.equals(prefs.getString("card_package", ""))
+                || !Sources.isEligibleCardPackage(this, pkg))) return;
         Notification notice = posted.getNotification();
         if (notice == null || (notice.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || notice.extras == null) return;
+        if (demo && !DemoPaymentActivity.isDemoChannel(notice.getChannelId())) return;
 
         Bundle extras = notice.extras;
+        String binding = demo ? extras.getString(DemoPaymentActivity.BINDING_EXTRA) : null;
+        if (demo && binding == null) return;
         String title = asText(extras.getCharSequence(Notification.EXTRA_TITLE));
         String body = asText(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
         if (body.isEmpty()) {
@@ -32,8 +37,8 @@ public final class CardNotificationListener extends NotificationListenerService 
             if (body.isEmpty() && lines != null && lines.length == 1) body = asText(lines[0]);
         }
         if (title.isEmpty() && body.isEmpty()) return;
-        CollectorStore.capture(this, prefs.getString("issuer", ""),
-                title, body, posted.getPostTime(), posted.getKey() + "|" + posted.getPostTime());
+        String issuer = demo ? DemoPaymentActivity.ISSUER : prefs.getString("issuer", "");
+        CollectorStore.capture(this, issuer, title, body, posted.getPostTime(), posted.getKey(), binding);
     }
 
     private static String asText(CharSequence value) {

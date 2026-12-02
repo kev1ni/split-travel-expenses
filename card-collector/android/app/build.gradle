@@ -10,11 +10,13 @@ android {
         applicationId 'kr.trip.collector'
         minSdk 26
         targetSdk 36
-        versionCode 7
-        versionName '0.6'
+        versionCode 8
+        versionName '0.7'
     }
 
     sourceSets.main.java.srcDir '../shared/src/main/java'
+    sourceSets.main.java.srcDir '../demo-notifier/src/main/java'
+    sourceSets.main.res.srcDir '../demo-notifier/src/main/res'
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

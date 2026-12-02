@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'kr.trip.demo.notifier'
+    namespace 'kr.trip.collector'
     compileSdk 36
 
     defaultConfig {
