@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
         content.addView(errorPanel);
 
         WebSettings options = web.getSettings();
-        options.setUserAgentString(options.getUserAgentString() + " NTripAndroid/0.7");
+        options.setUserAgentString(options.getUserAgentString() + " NTripAndroid/0.8");
         options.setJavaScriptEnabled(true);
         options.setDomStorageEnabled(true);
         options.setAllowFileAccess(false);
@@ -144,8 +144,8 @@ public final class MainActivity extends Activity {
                     }
                     CollectorStore.retry(this);
                     String note = connection.title + "에 연결했어요.";
-                    if (!Sources.prefs(this).getBoolean("enabled", false) || !Sources.hasNotificationAccess(this)) {
-                        note += " 카드 수집 설정에서 카드 앱과 알림 접근을 설정해 주세요.";
+                    if (!Sources.hasNotificationAccess(this)) {
+                        note += " 카드 수집 설정에서 알림 접근을 허용해 주세요.";
                     }
                     Toast.makeText(this, note, Toast.LENGTH_LONG).show();
                     web.loadUrl(TripConnection.ORIGIN + "/trips/" + tripId);

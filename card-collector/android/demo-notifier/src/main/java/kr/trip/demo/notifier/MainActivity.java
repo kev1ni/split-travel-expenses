@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
     protected static final String CHANNEL = "demo_payments";
     private static final String TITLE = "여행 결제 시연기 · 테스트 결제 승인";
     private static final int NOTIFICATION_PERMISSION = 1;
+    private static final String EXAMPLE_MERCHANT = "CU";
+    private static final String EXAMPLE_AMOUNT = "3000";
     private static final Pattern AMOUNT = Pattern.compile("(?:[0-9]{1,12}|[0-9]{1,3}(?:,[0-9]{3}){1,3})(?:\\.[0-9]{1,2})?");
     private Spinner currency;
     private EditText amount;
@@ -65,6 +67,7 @@ public class MainActivity extends Activity {
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, "테스트 결제", NotificationManager.IMPORTANCE_HIGH));
         prefs = getSharedPreferences("demo", MODE_PRIVATE);
+        updateExample();
         currency = findViewById(R.id.currency);
         amount = findViewById(R.id.amount);
         merchant = findViewById(R.id.merchant);
@@ -74,10 +77,21 @@ public class MainActivity extends Activity {
         String[] currencies = getResources().getStringArray(R.array.currencies);
         int selection = Arrays.asList(currencies).indexOf(prefs.getString("currency", "KRW"));
         currency.setSelection(Math.max(0, selection));
-        amount.setText(prefs.getString("amount", "1400"));
-        merchant.setText(prefs.getString("merchant", "예시마트"));
+        amount.setText(prefs.getString("amount", EXAMPLE_AMOUNT));
+        merchant.setText(prefs.getString("merchant", EXAMPLE_MERCHANT));
         if (state != null) pendingPermissionTime = state.getLong("permission_time");
         findViewById(R.id.send).setOnClickListener(v -> sendPayment(System.currentTimeMillis()));
+    }
+
+    private void updateExample() {
+        if (prefs.getBoolean("cu_example", false)) return;
+        SharedPreferences.Editor editor = prefs.edit().putBoolean("cu_example", true);
+        if ("KRW".equals(prefs.getString("currency", "KRW"))
+                && "1400".equals(prefs.getString("amount", ""))
+                && "예시마트".equals(prefs.getString("merchant", ""))) {
+            editor.putString("amount", EXAMPLE_AMOUNT).putString("merchant", EXAMPLE_MERCHANT);
+        }
+        editor.apply();
     }
 
     private void sendPayment(long paidAt) {
