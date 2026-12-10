@@ -24,6 +24,7 @@ export function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   const redirectTarget = location.state?.from;
+  const isFromInvite = Boolean(redirectTarget && redirectTarget.startsWith('/invite/'));
 
   const validate = () => {
     const next = {};
@@ -119,6 +120,17 @@ export function SignupPage() {
               N빵트립에 가입하고 여행 경비를 스마트하게 관리해 보세요.
             </p>
           </div>
+
+          {isFromInvite && (
+            <div
+              role="status"
+              className="mb-5 flex items-start gap-2.5 p-3.5 rounded-[14px] bg-primary-light/55 border border-primary/40 text-primary-dark text-xs sm:text-sm font-medium"
+            >
+              <p>
+                회원가입을 완료하고 로그인하면 초대받은 여행의 구성원으로 바로 참여할 수 있어요.
+              </p>
+            </div>
+          )}
 
           {serverError && (
             <div

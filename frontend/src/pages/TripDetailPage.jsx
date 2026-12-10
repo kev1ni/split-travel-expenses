@@ -35,11 +35,30 @@ export function TripDetailPage() {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isExpenseSelectorOpen, setIsExpenseSelectorOpen] = useState(false);
 
+<<<<<<< HEAD
   const handleAddGuestMember = async (name) => {
     await tripService.addGuestMember(tripId, { name });
     refresh();
     setNotice(`비회원 친구 '${name}'님이 임시 멤버로 추가되었어요.`);
   };
+=======
+  const loadTripDetail = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const data = await tripService.getTripDetail(tripId);
+      setTrip(data);
+    } catch (err) {
+      setError(err.message || '여행 상세 정보를 불러오지 못했어요.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [tripId]);
+
+  useEffect(() => {
+    loadTripDetail();
+  }, [loadTripDetail]);
+>>>>>>> 5b37e86 (fix: update frontend and final project improvements)
 
   const expenseMetrics = useMemo(() => {
     const list = trip?.expenses || [];
@@ -124,7 +143,6 @@ export function TripDetailPage() {
             {/* 2. 참여 중인 친구 목록 */}
             <MemberList
               members={trip.members || []}
-              onAddGuest={trip.isOwner === false ? undefined : handleAddGuestMember}
               onOpenInvite={() => setIsInviteModalOpen(true)}
             />
 

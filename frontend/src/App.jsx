@@ -1,4 +1,3 @@
-import { isMockMode } from './services/apiClient';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
@@ -76,9 +75,7 @@ export default function App() {
           />
           <Route
             path="/invite/:inviteCode"
-            element={
-              isMockMode() ? <ProtectedRoute><InviteAcceptPage /></ProtectedRoute> : <InviteAcceptPage />
-            }
+            element={<InviteAcceptPage />}
           />
           <Route
             path="/expenses"

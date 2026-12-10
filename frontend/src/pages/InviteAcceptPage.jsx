@@ -7,6 +7,8 @@ import {
   MapPin,
   CheckCircle2,
   AlertCircle,
+  UserPlus,
+  LogIn,
 } from 'lucide-react';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { Card } from '../components/common/Card';
@@ -18,14 +20,16 @@ import { formatDateRange } from '../utils/formatters';
 
 export function InviteAcceptPage() {
   const { inviteCode } = useParams();
-  const { user, refreshUser, isInitializing } = useAuth();
-  const [guestName, setGuestName] = useState('');
+  const { user, isInitializing } = useAuth();
   const navigate = useNavigate();
 
   const [preview, setPreview] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [isJoining, setIsJoining] = useState(false);
+
+  const isRegisteredAccount = Boolean(user && !user.isGuest);
+  const invitePath = `/invite/${inviteCode}`;
 
   useEffect(() => {
     let active = true;
@@ -50,11 +54,15 @@ export function InviteAcceptPage() {
   }, [inviteCode, user]);
 
   const handleJoin = async () => {
+    if (!isRegisteredAccount) {
+      navigate('/signup', { state: { from: invitePath } });
+      return;
+    }
+
     setIsJoining(true);
     setError('');
     try {
-      const result = await tripService.acceptInvitation(inviteCode, user, guestName.trim());
-      if (!user) await refreshUser();
+      const result = await tripService.acceptInvitation(inviteCode, user);
       navigate(`/trips/${result.tripId}`, {
         replace: true,
         state: {
@@ -76,7 +84,7 @@ export function InviteAcceptPage() {
     <div className="min-h-screen bg-surface-bg flex flex-col items-center justify-center px-4 py-10 ntrip-page-enter">
       <div className="w-full max-w-[480px] space-y-6">
         <div className="flex justify-center">
-          <BrandLogo to="/home" size="md" />
+          <BrandLogo to={isRegisteredAccount ? '/home' : '/'} size="md" />
         </div>
 
         <Card padding="p-6 sm:p-8" className="rounded-[24px] shadow-soft-lg space-y-6">
@@ -93,8 +101,10 @@ export function InviteAcceptPage() {
                 </h1>
                 <p className="text-sm text-ink-secondary leading-relaxed">{error}</p>
               </div>
-              <Link to="/home" className="inline-block">
-                <Button variant="primary">홈 대시보드로 이동</Button>
+              <Link to={isRegisteredAccount ? '/home' : '/'} className="inline-block">
+                <Button variant="primary">
+                  {isRegisteredAccount ? '홈 대시보드로 이동' : '처음으로 돌아가기'}
+                </Button>
               </Link>
             </div>
           ) : preview ? (
@@ -135,16 +145,32 @@ export function InviteAcceptPage() {
                 </div>
               )}
 
-              {!preview.alreadyJoined && !isInitializing && (!user || user.isGuest) && (
-                <label className="block text-sm font-semibold">
-                  여행에서 사용할 닉네임
-                  <input className="block mt-2 w-full rounded-xl border border-surface-border p-3" maxLength={50}
-                    value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="닉네임" />
-                </label>
-              )}
-              {!user && !isInitializing && <Link className="block text-sm text-primary-dark" to="/login"
-                state={{from: `/invite/${inviteCode}`}}>계정으로 로그인해 참여하기</Link>}
-              {preview.alreadyJoined ? (
+              {isInitializing ? (
+                <LoadingSpinner label="로그인 상태를 확인하고 있어요..." />
+              ) : !isRegisteredAccount ? (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-[16px] bg-surface-bg border border-surface-border text-xs sm:text-sm text-ink-secondary leading-relaxed">
+                    초대받은 여행의 구성원으로 참여하려면 먼저{' '}
+                    <strong className="text-ink-main">회원가입 후 로그인</strong>해 주세요.
+                    가입 및 로그인을 마치면 이 초대 화면으로 자동 복귀해 바로 참여할 수 있어요.
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <Link to="/signup" state={{ from: invitePath }} className="block">
+                      <Button variant="primary" size="lg" fullWidth>
+                        <UserPlus className="w-4 h-4" aria-hidden="true" />
+                        회원가입하고 참여하기
+                      </Button>
+                    </Link>
+                    <Link to="/login" state={{ from: invitePath }} className="block">
+                      <Button variant="secondary" size="md" fullWidth>
+                        <LogIn className="w-4 h-4" aria-hidden="true" />
+                        이미 계정이 있어요 · 로그인
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              ) : preview.alreadyJoined ? (
                 <div className="space-y-4">
                   <div
                     role="status"
@@ -179,7 +205,6 @@ export function InviteAcceptPage() {
                     variant="primary"
                     fullWidth
                     loading={isJoining}
-                    disabled={isInitializing || ((!user || user.isGuest) && !guestName.trim())}
                     onClick={handleJoin}
                   >
                     여행 참여하기

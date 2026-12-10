@@ -112,20 +112,6 @@ export function TripsPage() {
     }
   };
 
-  const handleAddGuestFromModal = async (name) => {
-    if (!memberModalTrip) return;
-    const result = await tripService.addGuestMember(memberModalTrip.id, { name });
-    const nextMembers = result.members || [...memberModalList, result.member];
-    setMemberModalList(nextMembers);
-    setTrips((prev) =>
-      prev.map((t) =>
-        t.id === memberModalTrip.id
-          ? { ...t, members: nextMembers, memberCount: nextMembers.length }
-          : t
-      )
-    );
-  };
-
   return (
     <AppLayout>
       <div className="space-y-6">
@@ -275,7 +261,7 @@ export function TripsPage() {
           isOpen={Boolean(memberModalTrip)}
           onClose={() => setMemberModalTrip(null)}
           title={memberModalTrip ? `${memberModalTrip.title} 멤버 관리` : '멤버 관리'}
-          subtitle="참여 중인 친구를 확인하고 비회원 친구를 추가할 수 있어요."
+          subtitle="참여 중인 여행 구성원을 확인하고 초대 링크를 공유할 수 있어요."
           maxWidth="max-w-2xl"
         >
           {isLoadingMembers ? (
@@ -283,7 +269,6 @@ export function TripsPage() {
           ) : (
             <MemberList
               members={memberModalList}
-              onAddGuest={memberModalTrip?.isOwner === false ? undefined : handleAddGuestFromModal}
               onOpenInvite={() => {
                 const target = memberModalTrip;
                 setMemberModalTrip(null);

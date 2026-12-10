@@ -51,12 +51,12 @@ export default {
         },
         fadeUp: {
           '0%': { opacity: '0', transform: 'translateY(10px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
+          '100%': { opacity: '1', transform: 'none' },
         },
       },
       animation: {
         'float-slow': 'floatSlow 4.5s ease-in-out infinite',
-        'fade-up': 'fadeUp 0.35s ease-out both',
+        'fade-up': 'fadeUp 0.35s ease-out',
       },
     },
   },

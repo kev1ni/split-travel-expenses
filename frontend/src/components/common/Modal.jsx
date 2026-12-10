@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = 'max-w-lg' }) {
@@ -18,9 +19,9 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
 
   if (!isOpen) return null;
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-main/40 backdrop-blur-[2px] animate-fade-up"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-main/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -29,7 +30,7 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
       }}
     >
       <div
-        className={`w-full ${maxWidth} bg-surface-card rounded-modal border border-surface-border shadow-soft-lg overflow-hidden max-h-[90vh] flex flex-col`}
+        className={`w-full ${maxWidth} bg-surface-card rounded-modal border border-surface-border shadow-soft-lg overflow-hidden max-h-[90vh] flex flex-col animate-fade-up`}
       >
         <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-surface-border/70">
           <div>
@@ -44,7 +45,7 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
             type="button"
             onClick={onClose}
             aria-label="모달 닫기"
-            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-surface-bg hover:text-ink-main transition-colors shrink-0"
+            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-surface-bg hover:text-ink-main transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -53,4 +54,7 @@ export function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = '
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }
