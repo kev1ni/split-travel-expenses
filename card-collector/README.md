@@ -1,0 +1,56 @@
+# 여행 카드 앱 푸시 수집
+
+N빵트립 Android 앱은 선택한 앱의 카드 결제 알림을 연결한 여행의 지출에 자동 등록한다. 결제자는 휴대폰 연결 시 선택한 멤버이고, 등록 시점의 여행 멤버 전원이 원화 금액을 균등 분담한다. 여행 화면을 닫아 두어도 서버가 처리한다.
+
+## 갤럭시에서 시연하기
+
+1. 같은 기기에 [N빵트립 APK](android/dist/travel-card-collector-debug.apk)와 [N빵카드 APK](android/dist/travel-demo-notifier-debug.apk)를 설치한다.
+2. N빵트립에 로그인한 뒤 **내 여행 → 이 여행에 카드 연결**을 누른다. 로그인한 계정의 여행 멤버가 결제자로 지정된다.
+3. N빵트립의 **카드 수집 설정 → 앱 선택**을 열고 **N빵카드** 아이콘을 누른다. 앱 이름은 아이콘 아래에 표시된다. 처음 한 번 **알림 접근 허용**에서 N빵트립을 허용한다.
+4. N빵카드에서 통화·금액·사용처를 확인하고 **테스트 결제 알림 보내기**를 누른다. 기본값은 KRW, 3,000원, CU다. 처음 묻는 알림 표시 권한은 N빵카드에 허용한다.
+5. N빵트립의 여행 상세에서 지출을 확인한다. PC의 카드 지출 화면에서는 **카드 내역 불러오기**를 누른다.
+
+다른 여행을 열어도 수집 대상은 유지된다. 바꾸려면 **내 여행**에서 새 여행의 **이 여행에 카드 연결**을 누른다. 앱을 다시 열면 로그인과 수집할 여행이 유지된다. 로그인 후 7일이 지나거나 로그아웃했을 때는 다시 로그인하고 여행을 선택한다. 0.4에서 업데이트한 경우에도 여행을 한 번 선택해야 한다. 이전에 직접 입력한 토큰으로 대기 중이던 지출은 기기에 보관한다.
+
+수집기는 선택한 앱 패키지를 확인한 다음 알림의 결제 정보를 읽는다. 금액 표시는 KRW, JPY, USD, EUR를 지원한다. [Android 알림 리스너](https://developer.android.com/reference/android/service/notification/NotificationListenerService)
+
+아이폰용 카드 앱 알림 자동화의 지원 버전, 설정 및 확인 절차는 [아이폰 설정](ios/README.md)에 있다.
+
+## 수집 API
+
+Android 앱은 로그인한 웹 세션으로 `POST /api/v1/trips/{trip_id}/collector-connection`을 호출해 해당 멤버의 수집용 토큰을 받는다. 사용자가 입력할 서버 주소나 토큰은 없다. 푸시를 전송할 때 서버가 해당 로그인 세션의 유효성과 여행 멤버 자격을 확인한다. 아이폰 단축어 및 기존 수동 연결은 `POST /api/collector/pair`와 서버 환경변수 `COLLECTOR_SIGNING_KEY`를 사용한다. 두 방식 모두 `POST /api/collector/events`에 `Authorization: Bearer <토큰>`과 구조화한 JSON을 보낸다.
+
+```json
+{
+  "event_id": "b46e3781-e03f-4714-9061-1ab0afae51ae",
+  "source": "app_push",
+  "message_format": null,
+  "issuer": "시연카드",
+  "event_type": "approval",
+  "amount": "12.50",
+  "currency": "USD",
+  "merchant": "공항 카페",
+  "approval_ref": "00123456",
+  "occurred_at": "2026-11-24T10:00:00+09:00",
+  "received_at": "2026-11-24T10:00:01+09:00"
+}
+```
+
+- 서버는 토큰으로 여행과 결제자를 지정하고 푸시, 지출, 멤버별 분담을 연결한다. 외화는 기준 환율로 환산하고 환율과 기준일을 지출에 기록한다. 환율을 받지 못하면 해당 푸시를 보관하고 재시도한다.
+- 한 푸시를 재전송할 때는 같은 UUID와 본문을 유지한다. 서로 다른 푸시는 승인번호가 같아도 별개 지출로 등록한다. 취소는 원승인을 식별할 수 있을 때 원래 분담과 환율에 따라 차감한다.
+- 알림에 없는 거래 시각·가맹점·승인번호는 `null`이다. 원문, 카드번호와 패키지명은 서버에 전송하지 않는다.
+- 전송 대기 중인 결제는 앱을 다시 열거나 새 알림을 수집할 때 다시 전송한다. 여행 연결 전에 수집한 알림은 그 휴대폰에서 보관한다.
+
+## 빌드와 검증
+
+Android SDK 36과 JDK 17 이상을 준비한 뒤 `card-collector/android`에서 빌드한다.
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:lintDebug :demo-notifier:assembleDebug
+```
+
+깨끗한 Android 에뮬레이터에서 프로젝트 루트를 기준으로 아래 명령을 실행하면, 선택한 앱에서 보낸 결제 알림이 수집되고 SMS가 제외되는지 확인한다.
+
+```powershell
+python -X utf8 card-collector/tests/emulator_smoke.py --device emulator-5554 --apk card-collector/android/dist/travel-card-collector-debug.apk
+```

@@ -1,0 +1,19 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'kr.trip.collector'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'kr.trip.demo.notifier'
+        minSdk 26
+        targetSdk 36
+        versionCode 3
+        versionName '1.2'
+    }
+
+    // Validate the notification against the same parser that ships in NTrip.
+    sourceSets.main.java.srcDir '../shared/src/main/java'
+}
